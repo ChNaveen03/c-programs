@@ -1,0 +1,107 @@
+#include <stdio.h>
+
+#define MAX_TASKS 3
+#define SIM_TIME 30
+#define IDLE 0
+#define READY 1
+#define RUNNING 2
+#define FINISHED 3
+
+struct Task {
+    int id;
+    int period;
+    int exec_time;
+    int remaining;
+    int deadline;
+    int next_release;
+    int abs_deadline;
+    int state;
+    int priority;
+};
+
+struct Task tasks[MAX_TASKS];
+
+struct Task createTask(int id, int period, int exec_time, int deadline, int first_release) {
+    struct Task t;
+    t.id = id;
+    t.period = period;
+    t.exec_time = exec_time;
+    t.remaining = 0;
+    t.deadline = deadline;
+    t.next_release = first_release;
+    t.abs_deadline = 0;
+    t.state = IDLE;
+    t.priority = 0;
+    return t;
+}
+
+void releaseTask(struct Task *t, int now) {
+    t->remaining = t->exec_time;
+    t->abs_deadline = now + t->deadline;
+    t->state = READY;
+}
+
+void computePriorities(int now) {
+    for (int i = 0; i < MAX_TASKS; i++) {
+        if (tasks[i].state == READY) {
+            int laxity = tasks[i].abs_deadline - now - tasks[i].remaining;
+            tasks[i].priority = (laxity * -1);
+            if (tasks[i].priority < 0)
+                tasks[i].priority = 0;
+        }
+    }
+}
+
+int pickTask() {
+    int best = -1;
+    int bestPri = -1;
+    for (int i = 0; i < MAX_TASKS; i++) {
+        if (tasks[i].state == READY) {
+            if (tasks[i].priority > bestPri) {
+                bestPri = tasks[i].priority;
+                best = i;
+            }
+        }
+    }
+    return best;
+}
+
+int main() {
+    tasks[0] = createTask(1, 7, 2, 7, 0);
+    tasks[1] = createTask(2, 10, 3, 10, 0);
+    tasks[2] = createTask(3, 5, 1, 5, 0);
+
+    for (int time = 0; time < SIM_TIME; time++) {
+
+        for (int i = 0; i < MAX_TASKS; i++) {
+            if (time == tasks[i].next_release) {
+                releaseTask(&tasks[i], time);
+                tasks[i].next_release += tasks[i].period;
+                printf("[time %d] Task %d released (deadline=%d)\n",
+                       time, tasks[i].id, tasks[i].abs_deadline);
+            }
+        }
+
+        computePriorities(time);
+        int idx = pickTask();
+
+        if (idx == -1) {
+            printf("[time %d] CPU idle\n", time);
+        } else {
+            tasks[idx].state = RUNNING;
+            tasks[idx].remaining--;
+
+            printf("[time %d] Running Task %d (priority=%d, remaining=%d)\n",
+                   time, tasks[idx].id, tasks[idx].priority, tasks[idx].remaining);
+
+            if (tasks[idx].remaining == 0) {
+                tasks[idx].state = FINISHED;
+                printf("[time %d] Task %d finished job\n", time, tasks[idx].id);
+            } else {
+                tasks[idx].state = READY;
+            }
+        }
+    }
+
+    return 0;
+}
